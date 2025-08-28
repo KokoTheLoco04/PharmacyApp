@@ -1,0 +1,25 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.13.35806.99
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PharmacyApp", "PharmacyApp\PharmacyApp.csproj", "{9233F5DF-C120-42DD-83FF-1582E8F92AA0}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{9233F5DF-C120-42DD-83FF-1582E8F92AA0}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{9233F5DF-C120-42DD-83FF-1582E8F92AA0}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{9233F5DF-C120-42DD-83FF-1582E8F92AA0}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{9233F5DF-C120-42DD-83FF-1582E8F92AA0}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {55B88E1C-A67D-4DCE-8FDF-D12300090F0D}
+	EndGlobalSection
+EndGlobal

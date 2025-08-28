@@ -1,0 +1,223 @@
+﻿@page "/deliveries"
+@rendermode InteractiveServer
+
+@using PharmacyApp.Data
+@using PharmacyApp.Services
+@using Microsoft.AspNetCore.Components.Web
+@inject DeliveryService deliveryService
+@inject ItemService itemService
+@inject UserService userService
+
+<h3>Нова доставка</h3>
+
+@if (errorMessage != null)
+{
+    <div class="alert alert-danger">@errorMessage</div>
+}
+
+<div class="card p-3">
+
+    <div class="mb-3">
+        <label class="form-label">Потребител</label>
+        <select class="form-select" @bind="selectedUserId" disabled="@isCompleted">
+            <option value="0">-- Избери потребител --</option>
+            @foreach (var user in users)
+            {
+                <option value="@user.Id">@user.Name</option>
+            }
+        </select>
+    </div>
+
+    <div class="mb-2">
+        <label class="form-label">Номер на фактура</label>
+        <input class="form-control" @bind="currentDelivery.InvoiceNumber" disabled />
+    </div>
+
+    <div class="mb-2">
+        <label class="form-label">Дата на фактура</label>
+        <input type="date" class="form-control"
+               @bind="currentDelivery.DeliveryDate"
+               format-value="yyyy-MM-dd"
+               disabled="@isCompleted" />
+    </div>
+
+    <h5>Артикули</h5>
+
+    <div class="mb-2">
+        <input class="form-control"
+               placeholder="Търсене на артикул..."
+               @bind="searchTerm"
+               @onkeydown="HandleSearchKey"
+               disabled="@isCompleted" />
+    </div>
+
+    <table class="table table-bordered">
+        <thead>
+            <tr>
+                <th>Име на артикула</th>
+                <th>Заприходено количество</th>
+                <th>Продажна цена</th>
+                <th>Сума</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var di in currentDelivery.Items)
+            {
+                <tr>
+                    <td>@GetItemName(di.ItemId)</td>
+                    <td>
+                        <input type="number" class="form-control" @bind="di.Quantity" min="1" disabled="@isCompleted" />
+                    </td>
+                    <td>
+                        <input type="number" step="0.01" class="form-control" @bind="di.Price" disabled="@isCompleted" />
+                    </td>
+                    <td>@((di.Quantity * di.Price).ToString("0.00")) лв.</td>
+                    <td>
+                        @if (!isCompleted)
+                        {
+                            <button class="btn btn-danger btn-sm" @onclick="() => RemoveItem(di)">Премахни</button>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+
+    <div class="mt-2">
+        <strong>Обща сума: @currentDelivery.Items.Sum(i => i.Quantity * i.Price).ToString("0.00") лв.</strong>
+    </div>
+
+    <div class="mt-3">
+        @if (!isCompleted)
+        {
+            <button class="btn btn-primary me-2" @onclick="SaveDraftAsync" disabled="@(!currentDelivery.Items.Any() || selectedUserId == 0)">Запази</button>
+            <button class="btn btn-success" @onclick="CompleteDeliveryAsync" disabled="@(!currentDelivery.Items.Any() || selectedUserId == 0)">Приключи</button>
+        }
+        else
+        {
+            <div class="alert alert-success">Документът е приключен и не може да се редактира.</div>
+            <button class="btn btn-secondary" @onclick="ResetForm">Нова доставка</button>
+        }
+    </div>
+</div>
+
+@code {
+    private Delivery currentDelivery = new Delivery
+        {
+            DeliveryDate = DateTime.Now,
+            Items = new List<DeliveryItem>(),
+            IsDone = false
+        };
+
+    private string searchTerm = "";
+    private string? errorMessage;
+    private bool isCompleted = false;
+    private Dictionary<int, string> itemNameCache = new();
+    private List<User> users = new();
+    private int selectedUserId = 0;
+
+    protected override async Task OnInitializedAsync()
+    {
+        users = await userService.GetAllUsersAsync();
+        await PreloadItemsData();
+        await SetInvoiceNumberAsync();
+    }
+
+    private async Task PreloadItemsData()
+    {
+        var allItems = await itemService.GetAllItemsAsync();
+
+        foreach (var item in allItems)
+        { 
+            itemNameCache[item.Id] = item.Name;
+        }
+    }
+
+    private async Task SetInvoiceNumberAsync()
+    {
+        currentDelivery.InvoiceNumber = await deliveryService.GenerateNextInvoiceNumberAsync();
+    }
+
+    private string GetItemName(int itemId) => itemNameCache.ContainsKey(itemId) ? itemNameCache[itemId] : $"Артикул #{itemId}";
+
+    private async Task HandleSearchKey(KeyboardEventArgs e)
+    {
+        if (e.Key != "Enter" || string.IsNullOrWhiteSpace(searchTerm)) 
+        {
+            return;
+        }
+
+        var item = await itemService.FindByNameAsync(searchTerm);
+
+        if (item == null)
+        {
+            errorMessage = $"Няма намерен артикул с име: {searchTerm}";
+            return;
+        }
+
+        errorMessage = null;
+
+        if (!currentDelivery.Items.Any(i => i.ItemId == item.Id))
+        {
+            currentDelivery.Items.Add(new DeliveryItem { ItemId = item.Id, Quantity = 1, Price = item.Price });
+
+            if (!itemNameCache.ContainsKey(item.Id))
+            { 
+                itemNameCache[item.Id] = item.Name;
+            }
+        }
+        else
+        {
+            errorMessage = "Артикулът вече е добавен в доставката";
+        }
+
+        searchTerm = "";
+    }
+
+    private void RemoveItem(DeliveryItem di)
+    {
+        currentDelivery.Items.Remove(di);
+    }
+
+    private async Task SaveDraftAsync()
+    {
+        if (selectedUserId == 0)
+        {
+            errorMessage = "Моля, изберете потребител!";
+            return;
+        }
+
+        currentDelivery.UserId = selectedUserId;
+        currentDelivery = await deliveryService.AddDeliveryAsync(currentDelivery);
+        errorMessage = null;
+    }
+
+    private async Task CompleteDeliveryAsync()
+    {
+        if (currentDelivery.Id == 0) 
+        {
+            await SaveDraftAsync();
+        }
+        
+        if (!string.IsNullOrEmpty(errorMessage))
+        { 
+            return;
+        }
+
+        await deliveryService.CompleteDeliveryAsync(currentDelivery.Id);
+        isCompleted = true;
+        errorMessage = null;
+    }
+
+    private async Task ResetForm()
+    {
+        currentDelivery = new Delivery { DeliveryDate = DateTime.Now, Items = new List<DeliveryItem>(), IsDone = false };
+        selectedUserId = 0;
+        isCompleted = false;
+        errorMessage = null;
+        searchTerm = "";
+
+        await SetInvoiceNumberAsync();
+    }
+}

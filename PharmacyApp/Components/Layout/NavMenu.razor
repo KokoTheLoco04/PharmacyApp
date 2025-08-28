@@ -1,0 +1,58 @@
+﻿<div class="top-row ps-3 navbar navbar-dark">
+    <div class="container-fluid">
+        <a class="navbar-brand" href="">PharmacyApp</a>
+    </div>
+</div>
+
+<input type="checkbox" title="Navigation menu" class="navbar-toggler" />
+
+<div class="nav-scrollable" onclick="document.querySelector('.navbar-toggler').click()">
+    <nav class="flex-column">
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
+                <span class="bi bi-house-door-fill-nav-menu" aria-hidden="true"></span> Home
+            </NavLink>
+        </div>
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="/items" Match="NavLinkMatch.All">
+                <span class="bi bi-box-fill" aria-hidden="true"></span> Артикули
+            </NavLink>
+        </div>
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="/users" Match="NavLinkMatch.All">
+                <span class="bi bi-box-fill" aria-hidden="true"></span> Потребители
+            </NavLink>
+        </div>
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="/pharmacies" Match="NavLinkMatch.All">
+                <span class="bi bi-box-fill" aria-hidden="true"></span> Аптеки
+            </NavLink>
+        </div>
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="/deliveries" Match="NavLinkMatch.All">
+                <span class="bi bi-box-fill" aria-hidden="true"></span> Доставки
+            </NavLink>
+        </div>
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="/sales" Match="NavLinkMatch.All">
+                <span class="bi bi-box-fill" aria-hidden="true"></span> Продажби
+            </NavLink>
+        </div>
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="/alldeliveries" Match="NavLinkMatch.All">
+                <span class="bi bi-box-fill" aria-hidden="true"></span> Статус на доставки
+            </NavLink>
+        </div>
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="/allsales" Match="NavLinkMatch.All">
+                <span class="bi bi-box-fill" aria-hidden="true"></span> Статус на продажби
+            </NavLink>
+        </div>
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="/reports" Match="NavLinkMatch.All">
+                <span class="bi bi-box-fill" aria-hidden="true"></span> Справки
+            </NavLink>
+        </div>
+    </nav>
+</div>
+

@@ -1,0 +1,117 @@
+﻿@page "/allsales"
+@rendermode InteractiveServer
+
+@using PharmacyApp.Data
+@using PharmacyApp.Services
+@inject SaleService saleService
+@inject ItemService itemService
+@inject UserService userService
+
+<h3>Всички продажби</h3>
+
+@if (errorMessage != null)
+{
+    <div class="alert alert-danger">@errorMessage</div>
+}
+
+@if (!sales.Any())
+{
+    <p>Няма продажби.</p>
+}
+else
+{
+    <table class="table table-bordered">
+        <thead>
+            <tr>
+                <th>Дата</th>
+                <th>Потребител</th>
+                <th>Обща сума</th>
+                <th>Статус</th>
+                <th>Действия</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var sale in sales)
+            {
+                <tr>
+                    <td>@sale.SaleDate.ToString("dd.MM.yyyy")</td>
+                    <td>@sale.User.Name</td>
+                    <td>@sale.Items.Sum(i => i.Quantity * i.Price).ToString("0.00") лв.</td>
+                    <td>@(sale.IsDone ? "Приключена" : "Чернова")</td>
+                    <td>
+                        @if (!sale.IsDone)
+                        {
+                            <button class="btn btn-success btn-sm" @onclick="() => CompleteSaleAsync(sale)">Приключи</button>
+                        }
+                        <button class="btn btn-info btn-sm" @onclick="() => ViewDetails(sale)">Преглед</button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@if (selectedSale != null)
+{
+    <div class="card p-3 mt-3">
+        <h5>Детайли на продажба</h5>
+        <p><b>Потребител:</b> @selectedSale.User.Name</p>
+        <p><b>Дата:</b> @selectedSale.SaleDate.ToString("dd.MM.yyyy")</p>
+        <table class="table table-bordered">
+            <thead>
+                <tr>
+                    <th>Артикул</th>
+                    <th>Количество</th>
+                    <th>Цена</th>
+                    <th>Сума</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in selectedSale.Items)
+                {
+                    <tr>
+                        <td>@item.Item.Name</td>
+                        <td>@item.Quantity</td>
+                        <td>@item.Price.ToString("0.00")</td>
+                        <td>@string.Format("{0:0.00}", (decimal)item.Quantity * item.Price) лв.</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        <button class="btn btn-secondary" @onclick="() => selectedSale = null">Затвори</button>
+    </div>
+}
+
+@code {
+    private List<Sale> sales = new();
+    private Sale? selectedSale;
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadSalesAsync();
+    }
+
+    private async Task LoadSalesAsync()
+    {
+        sales = await saleService.GetAllSalesAsync();
+    }
+
+    private async Task CompleteSaleAsync(Sale sale)
+    {
+        try
+        {
+            await saleService.CompleteSaleAsync(sale.Id);
+            await LoadSalesAsync();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+        }
+    }
+
+    private void ViewDetails(Sale sale)
+    {
+        selectedSale = sale;
+    }
+}

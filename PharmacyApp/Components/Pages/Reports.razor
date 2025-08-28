@@ -1,0 +1,229 @@
+﻿@page "/reports"
+@rendermode InteractiveServer
+
+@using PharmacyApp.Data
+@using PharmacyApp.Services
+@inject PharmacyService PharmacyService
+@inject DeliveryService DeliveryService
+@inject SaleService SalesService
+
+<h3>Справка за доставки и продажби</h3>
+
+<div class="mb-3">
+    <label class="form-label">Изберете аптека</label>
+    <select class="form-select" value="@selectedPharmacyId" @onchange="OnPharmacyChanged">
+        <option value="0">-- Изберете аптека --</option>
+        @foreach (var pharmacy in pharmacies)
+        {
+            <option value="@pharmacy.Id">@pharmacy.Name</option>
+        }
+    </select>
+</div>
+
+@if (selectedPharmacyId != 0)
+{
+    <div class="mb-3">
+        <label class="form-label">Изберете потребител</label>
+        <select class="form-select" value="@selectedUserId" @onchange="OnUserChanged">
+            <option value="0">-- Всички потребители --</option>
+            @foreach (var user in users)
+            {
+                <option value="@user.Id">@user.Name</option>
+            }
+        </select>
+    </div>
+}
+
+@if (filteredDeliveries.Any())
+{
+    <h5>Доставки (@filteredDeliveries.Count)</h5>
+    <table class="table table-bordered table-striped">
+        <thead class="table-primary">
+            <tr>
+                <th>Потребител</th>
+                <th>Номер на фактура</th>
+                <th>Артикул</th>
+                <th>Количество</th>
+                <th>Цена</th>
+                <th>Сума</th>
+                <th>Дата</th>
+                <th>Статус</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var delivery in filteredDeliveries)
+            {
+                @foreach (var item in delivery.Items)
+                {
+                    <tr>
+                        <td>@delivery.User?.Name</td>
+                        <td>@delivery.InvoiceNumber</td>
+                        <td>@item.Item?.Name</td>
+                        <td>@item.Quantity</td>
+                        <td>@item.Price.ToString("0.00") лв.</td>
+                        <td>@((item.Quantity * item.Price).ToString("0.00")) лв.</td>
+                        <td>@delivery.DeliveryDate.ToString("dd.MM.yyyy")</td>
+                        <td>
+                            <span class="badge @(delivery.IsDone ? "bg-success" : "bg-warning")">
+                                @(delivery.IsDone ? "Приключена" : "В процес")
+                            </span>
+                        </td>
+                    </tr>
+                }
+            }
+        </tbody>
+    </table>
+}
+
+@if (filteredSales.Any())
+{
+    <h5>Продажби (@filteredSales.Count)</h5>
+    <table class="table table-bordered table-striped">
+        <thead class="table-success">
+            <tr>
+                <th>Потребител</th>
+                <th>Артикул</th>
+                <th>Количество</th>
+                <th>Цена</th>
+                <th>Сума</th>
+                <th>Дата</th>
+                <th>Статус</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var sale in filteredSales)
+            {
+                @foreach (var item in sale.Items)
+                {
+                    <tr>
+                        <td>@sale.User?.Name</td>
+                        <td>@item.Item?.Name</td>
+                        <td>@item.Quantity</td>
+                        <td>@item.Price.ToString("0.00") лв.</td>
+                        <td>@((item.Quantity * item.Price).ToString("0.00")) лв.</td>
+                        <td>@sale.SaleDate.ToString("dd.MM.yyyy")</td>
+                        <td>
+                            <span class="badge @(sale.IsDone ? "bg-success" : "bg-warning")">
+                                @(sale.IsDone ? "Приключена" : "В процес")
+                            </span>
+                        </td>
+                    </tr>
+                }
+            }
+        </tbody>
+    </table>
+}
+else if (selectedPharmacyId != 0)
+{
+    <div class="alert alert-info mt-3">
+        <i class="fas fa-info-circle"></i> Няма налична информация.
+    </div>
+}
+
+@code {
+    private List<Pharmacy> pharmacies = new();
+    private List<User> users = new();
+    private int selectedPharmacyId = 0;
+    private int selectedUserId = 0;
+
+    private List<Delivery> allDeliveries = new();
+    private List<Sale> allSales = new();
+    private List<Delivery> filteredDeliveries = new();
+    private List<Sale> filteredSales = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        try
+        {
+            pharmacies = await PharmacyService.GetAllPharmaciesWithUsersAsync();
+            allDeliveries = await DeliveryService.GetAllDeliveriesAsync();
+            allSales = await SalesService.GetAllSalesAsync();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Данните не можаха да се заредят: {ex.Message}");
+        }
+    }
+
+    private async Task OnPharmacyChanged(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out int pharmacyId))
+        {
+            selectedPharmacyId = pharmacyId;
+            await UpdateUsersAndFilter();
+        }
+    }
+
+    private async Task OnUserChanged(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out int userId))
+        {
+            selectedUserId = userId;
+            await FilterData();
+        }
+    }
+
+    private async Task UpdateUsersAndFilter()
+    {
+        selectedUserId = 0;
+
+        // тук зареждам потребителите за дадената аптека
+        var pharmacy = pharmacies.FirstOrDefault(p => p.Id == selectedPharmacyId);
+        users = pharmacy?.Users?.ToList() ?? new List<User>();
+
+        await FilterData();
+    }
+
+    private async Task FilterData()
+    {
+        if (selectedPharmacyId == 0)
+        {
+            filteredDeliveries = new List<Delivery>();
+            filteredSales = new List<Sale>();
+            return;
+        }
+
+        if (selectedUserId == 0)
+        {
+            // ако не е избран потребител се показват всички
+            var userIds = users.Select(u => u.Id).ToHashSet();
+
+            filteredDeliveries = allDeliveries
+                .Where(d => userIds.Contains(d.UserId))
+                .OrderByDescending(d => d.DeliveryDate)
+                .ToList();
+        }
+        else
+        {
+            // доставки за конкретен човек
+            filteredDeliveries = allDeliveries
+                .Where(d => d.UserId == selectedUserId)
+                .OrderByDescending(d => d.DeliveryDate)
+                .ToList();
+        }
+
+        if (selectedUserId == 0)
+        {
+            var userIds = users.Select(u => u.Id).ToHashSet();
+
+            filteredSales = allSales
+                .Where(s => userIds.Contains(s.UserId))
+                .OrderByDescending(s => s.SaleDate)
+                .ToList();
+        }
+        else
+        {
+            filteredSales = allSales
+                .Where(s => s.UserId == selectedUserId)
+                .OrderByDescending(s => s.SaleDate)
+                .ToList();
+        }
+
+        await InvokeAsync(StateHasChanged);
+    }
+}

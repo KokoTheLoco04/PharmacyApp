@@ -1,0 +1,117 @@
+﻿@page "/alldeliveries"
+@rendermode InteractiveServer
+
+@using PharmacyApp.Data
+@using PharmacyApp.Services
+@inject DeliveryService deliveryService
+@inject ItemService itemService
+@inject UserService userService
+
+<h3>Всички доставки</h3>
+
+@if (errorMessage != null)
+{
+    <div class="alert alert-danger">@errorMessage</div>
+}
+
+@if (!deliveries.Any())
+{
+    <p>Няма доставки.</p>
+}
+else
+{
+    <table class="table table-bordered">
+        <thead>
+            <tr>
+                <th>Дата</th>
+                <th>Потребител</th>
+                <th>Обща сума</th>
+                <th>Статус</th>
+                <th>Действия</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var delivery in deliveries)
+            {
+                <tr>
+                    <td>@delivery.DeliveryDate.ToString("dd.MM.yyyy")</td>
+                    <td>@delivery.User.Name</td>
+                    <td>@delivery.Items.Sum(i => i.Quantity * i.Price).ToString("0.00") лв.</td>
+                    <td>@(delivery.IsDone ? "Приключена" : "Чернова")</td>
+                    <td>
+                        @if (!delivery.IsDone)
+                        {
+                            <button class="btn btn-success btn-sm" @onclick="() => CompleteDeliveryAsync(delivery)">Приключи</button>
+                        }
+                        <button class="btn btn-info btn-sm" @onclick="() => ViewDetails(delivery)">Преглед</button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@if (selectedDelivery != null)
+{
+    <div class="card p-3 mt-3">
+        <h5>Детайли на доставка</h5>
+        <p><b>Потребител:</b> @selectedDelivery.User.Name</p>
+        <p><b>Дата:</b> @selectedDelivery.DeliveryDate.ToString("dd.MM.yyyy")</p>
+        <table class="table table-bordered">
+            <thead>
+                <tr>
+                    <th>Артикул</th>
+                    <th>Количество</th>
+                    <th>Цена</th>
+                    <th>Сума</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in selectedDelivery.Items)
+                {
+                    <tr>
+                        <td>@item.Item.Name</td>
+                        <td>@item.Quantity</td>
+                        <td>@item.Price.ToString("0.00")</td>
+                        <td>@string.Format("{0:0.00}", (decimal)item.Quantity * item.Price) лв.</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        <button class="btn btn-secondary" @onclick="() => selectedDelivery = null">Затвори</button>
+    </div>
+}
+
+@code {
+    private List<Delivery> deliveries = new();
+    private Delivery? selectedDelivery;
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadDeliveriesAsync();
+    }
+
+    private async Task LoadDeliveriesAsync()
+    {
+        deliveries = await deliveryService.GetAllDeliveriesAsync();
+    }
+
+    private async Task CompleteDeliveryAsync(Delivery delivery)
+    {
+        try
+        {
+            await deliveryService.CompleteDeliveryAsync(delivery.Id);
+            await LoadDeliveriesAsync();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+        }
+    }
+
+    private void ViewDetails(Delivery delivery)
+    {
+        selectedDelivery = delivery;
+    }
+}

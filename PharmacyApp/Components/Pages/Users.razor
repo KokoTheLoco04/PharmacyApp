@@ -1,0 +1,138 @@
+﻿@page "/users"
+@rendermode InteractiveServer
+
+@using PharmacyApp.Data
+@using PharmacyApp.Services
+@inject UserService userService
+
+<h3>Потребители</h3>
+<button class="btn btn-success" @onclick="OpenAddForm">Добави потребител</button>
+
+@if (!users.Any())
+{
+    <p>Няма потребители.</p>
+}
+else
+{
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Име</th>
+                <th>Аптека</th>
+                <th>Действия</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var user in users)
+            {
+                <tr>
+                    <td>@user.Name</td>
+                    <td>@user.Pharmacy?.Name</td>
+                    <td>
+                        <button class="btn btn-primary btn-sm" @onclick="() => OpenEditForm(user)">Редактирай</button>
+                        <button class="btn btn-danger btn-sm" @onclick="() => DeleteUserAsync(user.Id)">Изтрий</button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@if (isFormOpen)
+{
+    <h4>@(isEditMode ? "Редактиране на потребител" : "Добавяне на нов потребител")</h4>
+
+    <div class="form-group">
+        <label>Име</label>
+        <input class="form-control" @bind="selectedUser.Name" />
+    </div>
+
+    <div class="form-group">
+        <label>Аптека</label>
+        <select class="form-control" @bind="selectedUser.PharmacyId">
+            <option value="">-- Избери аптека --</option>
+            @foreach (var ph in pharmacies)
+            {
+                <option value="@ph.Id">@ph.Name</option>
+            }
+        </select>
+    </div>
+
+    <button class="btn btn-primary" @onclick="SaveUserAsync">Запази</button>
+    <button class="btn btn-secondary" @onclick="CancelEdit">Отмени</button>
+}
+
+@code {
+    private List<User> users = new();
+    private List<Pharmacy> pharmacies = new();
+    private User? selectedUser;
+    private bool isEditMode = false;
+    private bool isFormOpen = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadUsersAsync();
+        pharmacies = await userService.GetPharmaciesAsync();
+    }
+
+    public async Task LoadUsersAsync()
+    {
+        users = await userService.GetAllUsersAsync();
+    }
+
+    public void OpenAddForm()
+    {
+        selectedUser = new User();
+        isEditMode = false;
+        isFormOpen = true;
+    }
+
+    public void OpenEditForm(User user)
+    {
+        selectedUser = new User
+        {
+            Id = user.Id,
+            Name = user.Name,
+            PharmacyId = user.PharmacyId,
+            Pharmacy = user.Pharmacy
+        };
+
+        isEditMode = true;
+        isFormOpen = true;
+    }
+
+    public async Task SaveUserAsync()
+    {
+        if (selectedUser == null) return;
+
+        if (isEditMode)
+        {
+            await userService.UpdateUserAsync(selectedUser);
+        }
+        else
+        {
+            await userService.AddUserAsync(selectedUser);
+        }
+
+        await LoadUsersAsync();
+        CloseForm();
+    }
+
+    public void CancelEdit()
+    {
+        CloseForm();
+    }
+
+    private void CloseForm()
+    {
+        selectedUser = new User();
+        isEditMode = false;
+        isFormOpen = false;
+    }
+
+    public async Task DeleteUserAsync(int userId)
+    {
+        await userService.DeleteUserAsync(userId);
+        await LoadUsersAsync();
+    }
+}

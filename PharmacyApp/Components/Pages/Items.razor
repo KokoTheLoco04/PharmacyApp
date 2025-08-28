@@ -1,0 +1,146 @@
+﻿@page "/items"
+@rendermode InteractiveServer
+
+@using PharmacyApp.Services
+@using PharmacyApp.Data
+@inject ItemService itemService
+
+<h3>Артикули</h3>
+
+<button class="btn btn-success mb-3" @onclick="OpenAddForm">Добави артикул</button>
+
+<div class="mb-3">
+    <input class="form-control"
+           placeholder="Филтрирай по артикул..."
+           @bind="filterTerm"
+           @bind:event="oninput" />
+</div>
+
+@if (!items.Any())
+{
+    <p>Няма артикули.</p>
+}
+else
+{
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>Име</th>
+                <th>Цена</th>
+                <th>ДДС (%)</th>
+                <th>Наличност</th>
+                <th>Действия</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var item in items.Where(i => string.IsNullOrEmpty(filterTerm) || i.Name.Contains(filterTerm, StringComparison.OrdinalIgnoreCase))) @*ако търсачката е празна показва всичко, ако нещо съвпада показва конкретното*@
+            {
+                <tr>
+                    <td>@item.Name</td>
+                    <td>@item.Price.ToString("0.00")</td>
+                    <td>@item.VAT.ToString("0.00")</td>
+                    <td>@(item.DeliveryItems.Sum(di => di.Quantity) - item.SaleItems.Sum(si => si.Quantity))</td>
+                    <td>
+                        <button type="button" class="btn btn-warning btn-sm me-1" @onclick="() => OpenEditForm(item)">Редактирай</button>
+                        <button type="button" class="btn btn-danger btn-sm" @onclick="() => DeleteItemAsync(item.Id)">Изтрий</button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@if (isFormOpen)
+{
+    <div class="card mt-3 p-3">
+        <h4>@(isEditMode ? "Редактиране на артикул" : "Добавяне на нов артикул")</h4>
+
+        <div class="mb-2">
+            <label class="form-label">Име</label>
+            <input class="form-control" @bind="selectedItem.Name" />
+        </div>
+        <div class="mb-2">
+            <label class="form-label">Цена</label>
+            <input type="number" step="0.01" class="form-control" @bind="selectedItem.Price" />
+        </div>
+        <div class="mb-2">
+            <label class="form-label">ДДС (%)</label>
+            <input type="number" step="0.01" class="form-control" @bind="selectedItem.VAT" />
+        </div>
+
+        <button type="button" class="btn btn-primary me-2" @onclick="SaveItemAsync">Запази</button>
+        <button type="button" class="btn btn-secondary" @onclick="CancelEdit">Отмени</button>
+    </div>
+}
+
+@code {
+    private List<Item> items = new();
+    private Item selectedItem = new();
+    private bool isEditMode = false;
+    private bool isFormOpen = false;
+    private string filterTerm = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadItemsAsync();
+    }
+
+    private async Task LoadItemsAsync()
+    {
+        items = await itemService.GetAllItemsAsync();
+    }
+
+    private void OpenAddForm()
+    {
+        selectedItem = new Item();
+        isEditMode = false;
+        isFormOpen = true;
+    }
+
+    private void OpenEditForm(Item item)
+    {
+        selectedItem = new Item
+            {
+                Id = item.Id,
+                Name = item.Name,
+                Price = item.Price,
+                VAT = item.VAT
+            };
+
+        isEditMode = true;
+        isFormOpen = true;
+    }
+
+    private async Task SaveItemAsync()
+    {
+        if (isEditMode)
+        {
+            await itemService.UpdateItemAsync(selectedItem);
+        }
+        else
+        {
+            await itemService.AddItemAsync(selectedItem);
+        }
+
+        await LoadItemsAsync();
+        CloseForm();
+    }
+
+    private void CancelEdit()
+    {
+        CloseForm();
+    }
+
+    private void CloseForm()
+    {
+        selectedItem = new Item();
+        isEditMode = false;
+        isFormOpen = false;
+    }
+
+    private async Task DeleteItemAsync(int id)
+    {
+        await itemService.DeleteItemAsync(id);
+        await LoadItemsAsync();
+    }
+}
